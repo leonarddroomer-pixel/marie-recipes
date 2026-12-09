@@ -171,14 +171,14 @@
 <script src="config.js"></script>
 <script>
 'use strict';
-var VERSION = 1;
+var VERSION = 2;
 var PLACES = ['Before Marie (family recipes)', 'Stellenbosch', 'Pretoria', 'Humansdorp', 'Mtubatuba',
   'Ugie and Maclear', "King William's Town", 'Hermanus', 'Paysandú, Uruguay', 'Rouzelle Farm, Breerivier', 'Not sure'];
 var TYPES = ['Starters', 'Soups', 'Salads', 'Mains', 'Sides', 'Bread', 'Cakes', 'Biscuits', 'Desserts',
   'Sauces', 'Preserves', 'Drinks', 'Other'];
 
 var $ = function (id) { return document.getElementById(id); };
-var draft = null, recorder = null, recChunks = [], recStart = 0, recTimer = null, syncing = false;
+var draft = null, recorder = null, recChunks = [], recStart = 0, recTimer = null, syncing = false, recStarting = false;
 
 // ---------- IndexedDB ----------
 var dbp = new Promise(function (res, rej) {
@@ -324,16 +324,22 @@ function pickMime() {
 }
 function startRec() {
   if (!navigator.mediaDevices || !window.MediaRecorder) { toast('This phone cannot record here. Type the story in Notes instead.', 4000); return; }
+  if (recStarting || recorder) return; // one recording at a time
+  recStarting = true;
+  $('recLabel').textContent = 'Starting the microphone…';
   navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+    recStarting = false;
+    if (recorder || !draft) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
     var mime = pickMime();
+    var chunks = [];
+    recChunks = chunks;
     recorder = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined);
-    recChunks = [];
-    recorder.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
+    recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     recorder.onstop = function () {
       stream.getTracks().forEach(function (t) { t.stop(); });
       if (recorder && recorder._discard) { recorder = null; return; }
       var type = recorder.mimeType || mime || 'audio/webm';
-      var blob = new Blob(recChunks, { type: type });
+      var blob = new Blob(chunks, { type: type });
       if (blob.size && draft) { draft.clips.push({ blob: blob, secs: Math.round((Date.now() - recStart) / 1000) }); drawClips(); saveDraft(); }
       recorder = null;
     };
@@ -342,6 +348,8 @@ function startRec() {
     $('recLabel').textContent = 'Recording 0:00 · tap to stop';
     recTimer = setInterval(function () { $('recLabel').textContent = 'Recording ' + fmtTime((Date.now() - recStart) / 1000) + ' · tap to stop'; }, 500);
   }).catch(function () {
+    recStarting = false;
+    if (draft) drawClips();
     toast('Allow the microphone to record. Or type the story in Notes.', 4500);
   });
 }
@@ -439,7 +447,7 @@ $('galIn').onchange = function () { addFiles(this.files); this.value = ''; };
 $('title').oninput = function () { draft.title = this.value; saveDraft(); };
 $('who').oninput = function () { draft.who = this.value; saveDraft(); };
 $('notes').oninput = function () { draft.notes = this.value; saveDraft(); };
-$('btnRec').onclick = function () { if (recorder) stopRec(false); else startRec(); };
+$('btnRec').onclick = function () { if (recStarting) return; if (recorder) stopRec(false); else startRec(); };
 $('btnSave').onclick = saveRecipe;
 $('btnSend').onclick = function () { sync(true); };
 $('btnUpdate').onclick = function () {

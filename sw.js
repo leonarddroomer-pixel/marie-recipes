@@ -1,5 +1,5 @@
 // Marie's Recipes – offline cache. Bump VERSION on every publish so phones pick up new files.
-var VERSION = 'marie-v1';
+var VERSION = 'marie-v2';
 var FILES = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', function (e) {
