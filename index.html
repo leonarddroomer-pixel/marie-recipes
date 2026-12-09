@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F7F3EE">
+<title>Marie's Recipes</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #F7F3EE; --card: #FFFFFF; --ink: #23201C; --muted: #6E665D;
+    --line: #E4DDD3; --accent: #D9644A; --accent-ink: #FFFFFF; --soft: #FBE9E3;
+    --ok: #2F7A4F; --warn: #A86A00;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 18px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  main { max-width: 560px; margin: 0 auto; padding: 20px 18px 120px; }
+  h1 { font: 600 28px/1.2 Georgia, "Times New Roman", serif; margin: 8px 0 4px; }
+  h2 { font: 600 20px/1.3 Georgia, "Times New Roman", serif; margin: 0 0 10px; }
+  p.sub { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 18px; margin: 0 0 16px; }
+  .step { font-size: 14px; color: var(--accent); font-weight: 700; letter-spacing: .04em;
+    text-transform: uppercase; margin-bottom: 4px; }
+  .hint { color: var(--muted); font-size: 15px; margin: -4px 0 12px; }
+  button { font: inherit; border: 0; border-radius: 14px; cursor: pointer; }
+  .big { display: block; width: 100%; padding: 18px; font-size: 20px; font-weight: 600;
+    background: var(--accent); color: var(--accent-ink); }
+  .big:disabled { opacity: .45; }
+  .second { display: block; width: 100%; padding: 14px; background: var(--soft);
+    color: var(--ink); font-weight: 600; }
+  .link { background: none; color: var(--muted); text-decoration: underline; padding: 8px 0; font-size: 16px; }
+  input[type=text], textarea { width: 100%; font: inherit; padding: 14px; border: 1px solid var(--line);
+    border-radius: 12px; background: #fff; color: var(--ink); }
+  textarea { min-height: 90px; resize: vertical; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { padding: 12px 14px; background: #fff; border: 1px solid var(--line); color: var(--ink);
+    font-size: 16px; border-radius: 999px; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .places .chip { border-radius: 12px; width: 100%; text-align: left; }
+  .places { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 12px; }
+  .thumb { position: relative; aspect-ratio: 3/4; border-radius: 10px; overflow: hidden; background: #eee; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb button { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border-radius: 50%;
+    background: rgba(0,0,0,.6); color: #fff; font-size: 18px; line-height: 34px; padding: 0; }
+  .rec { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%;
+    padding: 20px; font-size: 20px; font-weight: 600; background: var(--ink); color: #fff; }
+  .rec.live { background: #B3261E; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+  .rec.live .dot { animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  .clip { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; }
+  .clip audio { flex: 1; min-width: 0; }
+  .clip button { padding: 10px 12px; background: var(--soft); font-size: 15px; }
+  .status { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .pill { font-size: 14px; padding: 4px 10px; border-radius: 999px; background: var(--soft); white-space: nowrap; }
+  .pill.ok { background: #E3F1E8; color: var(--ok); }
+  .pill.wait { background: #FFF2D9; color: var(--warn); }
+  .list .row { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0;
+    border-top: 1px solid var(--line); font-size: 16px; }
+  .list .row:first-child { border-top: 0; }
+  .list .row span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 18px calc(12px + env(safe-area-inset-bottom));
+    background: rgba(247,243,238,.96); border-top: 1px solid var(--line); }
+  .bar .inner { max-width: 560px; margin: 0 auto; }
+  .toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); background: var(--ink); color: #fff;
+    padding: 12px 18px; border-radius: 12px; font-size: 16px; z-index: 10; max-width: 90vw; text-align: center; }
+  .hidden { display: none !important; }
+  .count { font: 600 40px/1 Georgia, serif; }
+  .ver { text-align: center; color: var(--muted); font-size: 13px; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div id="toast" class="toast hidden"></div>
+
+<!-- HOME -->
+<main id="home">
+  <h1>Marie's Recipes</h1>
+  <p class="sub">One recipe at a time: a photo, where it comes from, and the story.</p>
+
+  <button class="big" id="btnNew">+ Add a recipe</button>
+  <div style="height:16px"></div>
+
+  <div class="card">
+    <div class="status">
+      <div><div class="count" id="sentCount">0</div><div class="hint" style="margin:6px 0 0">recipes sent</div></div>
+      <span class="pill" id="netPill">…</span>
+    </div>
+    <div id="waitBox" class="hidden" style="margin-top:14px">
+      <p style="margin:0 0 10px"><b id="waitCount">0</b> waiting to send. They go by themselves when there is signal.</p>
+      <button class="second" id="btnSend">Send now</button>
+    </div>
+  </div>
+
+  <div class="card list" id="recentCard">
+    <h2>Recently added</h2>
+    <div id="recent"><p class="hint" style="margin:0">Nothing yet.</p></div>
+  </div>
+
+  <div class="ver">App version <span id="verNo"></span> · <button class="link" id="btnUpdate">Update the app</button></div>
+</main>
+
+<!-- FORM -->
+<main id="form" class="hidden">
+  <button class="link" id="btnBack">← Back</button>
+  <h1 id="formTitle">New recipe</h1>
+  <p class="sub">Only the photo is needed. Fill in what you know.</p>
+
+  <div class="card">
+    <div class="step">1 · Photo</div>
+    <h2>Take a photo of the recipe</h2>
+    <p class="hint">Flat on the table, in daylight. Add a second photo if it runs over a page.</p>
+    <div class="thumbs" id="thumbs"></div>
+    <button class="big" id="btnPhoto">Take photo</button>
+    <button class="link" id="btnGallery">or choose from the gallery</button>
+    <input type="file" id="camIn" accept="image/*" capture="environment" class="hidden">
+    <input type="file" id="galIn" accept="image/*" multiple class="hidden">
+  </div>
+
+  <div class="card">
+    <div class="step">2 · Name</div>
+    <h2>What is it called?</h2>
+    <input type="text" id="title" placeholder="e.g. Granny Droomer's bread pudding" autocomplete="off">
+  </div>
+
+  <div class="card">
+    <div class="step">3 · Place</div>
+    <h2>Where does it come from?</h2>
+    <p class="hint">Where you lived when you got or made it.</p>
+    <div class="places chips" id="places"></div>
+  </div>
+
+  <div class="card">
+    <div class="step">4 · Person</div>
+    <h2>Who gave it to you?</h2>
+    <input type="text" id="who" list="whoList" placeholder="e.g. Tannie Estelle" autocomplete="off">
+    <datalist id="whoList"></datalist>
+  </div>
+
+  <div class="card">
+    <div class="step">5 · Kind of food</div>
+    <h2>What kind of dish?</h2>
+    <div class="chips" id="types"></div>
+  </div>
+
+  <div class="card">
+    <div class="step">6 · The story</div>
+    <h2>Tell the story</h2>
+    <p class="hint">Press the button and just talk: who, when, what happened, any tips. Press again to stop.</p>
+    <button class="rec" id="btnRec"><span class="dot"></span><span id="recLabel">Record the story</span></button>
+    <div id="clips"></div>
+  </div>
+
+  <div class="card">
+    <div class="step">7 · Anything else</div>
+    <h2>Notes <span style="font-weight:400;color:var(--muted)">(optional)</span></h2>
+    <textarea id="notes" placeholder="Changes you make, what to serve it with, missing oven temperature…"></textarea>
+  </div>
+
+  <button class="link" id="btnDiscard" style="color:#B3261E">Throw this recipe away</button>
+</main>
+<div class="bar hidden" id="saveBar"><div class="inner">
+  <button class="big" id="btnSave" disabled>Save recipe</button>
+</div></div>
+
+<script src="config.js"></script>
+<script>
+'use strict';
+var VERSION = 1;
+var PLACES = ['Before Marie (family recipes)', 'Stellenbosch', 'Pretoria', 'Humansdorp', 'Mtubatuba',
+  'Ugie and Maclear', "King William's Town", 'Hermanus', 'Paysandú, Uruguay', 'Rouzelle Farm, Breerivier', 'Not sure'];
+var TYPES = ['Starters', 'Soups', 'Salads', 'Mains', 'Sides', 'Bread', 'Cakes', 'Biscuits', 'Desserts',
+  'Sauces', 'Preserves', 'Drinks', 'Other'];
+
+var $ = function (id) { return document.getElementById(id); };
+var draft = null, recorder = null, recChunks = [], recStart = 0, recTimer = null, syncing = false;
+
+// ---------- IndexedDB ----------
+var dbp = new Promise(function (res, rej) {
+  var r = indexedDB.open('marieRecipes', 1);
+  r.onupgradeneeded = function () {
+    r.result.createObjectStore('outbox', { keyPath: 'id' });
+    r.result.createObjectStore('kv');
+  };
+  r.onsuccess = function () { res(r.result); };
+  r.onerror = function () { rej(r.error); };
+});
+function tx(store, mode, fn) {
+  return dbp.then(function (db) {
+    return new Promise(function (res, rej) {
+      var t = db.transaction(store, mode), s = t.objectStore(store), out = fn(s);
+      t.oncomplete = function () { res(out instanceof IDBRequest ? out.result : undefined); };
+      t.onerror = function () { rej(t.error); };
+    });
+  });
+}
+var kvGet = function (k) { return tx('kv', 'readonly', function (s) { return s.get(k); }); };
+var kvSet = function (k, v) { return tx('kv', 'readwrite', function (s) { s.put(v, k); }); };
+var obAll = function () { return tx('outbox', 'readonly', function (s) { return s.getAll(); }); };
+var obPut = function (r) { return tx('outbox', 'readwrite', function (s) { s.put(r); }); };
+var obDel = function (id) { return tx('outbox', 'readwrite', function (s) { s.delete(id); }); };
+
+// ---------- helpers ----------
+function toast(msg, ms) {
+  var t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(toast.h); toast.h = setTimeout(function () { t.classList.add('hidden'); }, ms || 2600);
+}
+function uid() {
+  return 'R' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+function blobToB64(b) {
+  return new Promise(function (res, rej) {
+    var fr = new FileReader();
+    fr.onload = function () { res(String(fr.result).split(',')[1]); };
+    fr.onerror = function () { rej(fr.error); };
+    fr.readAsDataURL(b);
+  });
+}
+function shrink(file) {
+  // Resize to max 2000 px on the long side, JPEG 0.85. Keeps EXIF rotation.
+  return createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (bmp) {
+    var max = 2000, w = bmp.width, h = bmp.height, k = Math.min(1, max / Math.max(w, h));
+    var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return new Promise(function (res) { c.toBlob(function (b) { res(b || file); }, 'image/jpeg', 0.85); });
+  }).catch(function () { return file; });
+}
+function fmtTime(s) { s = Math.round(s); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+
+// ---------- home ----------
+function refreshHome() {
+  Promise.all([obAll(), kvGet('sent'), kvGet('recent')]).then(function (v) {
+    var waiting = v[0] || [], sent = v[1] || 0, recent = v[2] || [];
+    $('sentCount').textContent = sent;
+    $('waitCount').textContent = waiting.length;
+    $('waitBox').classList.toggle('hidden', waiting.length === 0);
+    var rows = waiting.map(function (r) { return { t: r.title || 'Recipe without a name', s: 'Waiting', c: 'wait' }; })
+      .concat(recent.map(function (r) { return { t: r.t, s: 'Sent', c: 'ok' }; })).slice(0, 12);
+    $('recent').innerHTML = rows.length ? '' : '<p class="hint" style="margin:0">Nothing yet.</p>';
+    rows.forEach(function (r) {
+      var d = document.createElement('div'); d.className = 'row';
+      var a = document.createElement('span'); a.textContent = r.t;
+      var b = document.createElement('span'); b.className = 'pill ' + r.c; b.textContent = r.s;
+      d.appendChild(a); d.appendChild(b); $('recent').appendChild(d);
+    });
+  });
+  var on = navigator.onLine;
+  $('netPill').textContent = on ? 'Online' : 'No signal';
+  $('netPill').className = 'pill ' + (on ? 'ok' : 'wait');
+}
+
+// ---------- form ----------
+function blankDraft() {
+  return { id: uid(), photos: [], title: '', place: '', who: '', type: '', clips: [], notes: '', started: new Date().toISOString() };
+}
+function saveDraft() { if (draft) kvSet('draft', draft); updateSave(); }
+function updateSave() { $('btnSave').disabled = !(draft && draft.photos.length); }
+
+function openForm(d) {
+  draft = d || blankDraft();
+  $('home').classList.add('hidden'); $('form').classList.remove('hidden'); $('saveBar').classList.remove('hidden');
+  $('title').value = draft.title; $('who').value = draft.who; $('notes').value = draft.notes;
+  drawChips('places', PLACES, 'place'); drawChips('types', TYPES, 'type');
+  drawThumbs(); drawClips(); updateSave(); window.scrollTo(0, 0);
+  loadNames();
+}
+function closeForm() {
+  stopRec(true);
+  draft = null; kvSet('draft', null);
+  $('form').classList.add('hidden'); $('saveBar').classList.add('hidden'); $('home').classList.remove('hidden');
+  refreshHome(); window.scrollTo(0, 0);
+}
+function drawChips(boxId, items, key) {
+  var box = $(boxId); box.innerHTML = '';
+  items.forEach(function (it) {
+    var b = document.createElement('button'); b.type = 'button';
+    b.className = 'chip' + (draft[key] === it ? ' on' : ''); b.textContent = it;
+    b.onclick = function () { draft[key] = draft[key] === it ? '' : it; drawChips(boxId, items, key); saveDraft(); };
+    box.appendChild(b);
+  });
+}
+function drawThumbs() {
+  var box = $('thumbs'); box.innerHTML = '';
+  draft.photos.forEach(function (p, i) {
+    var d = document.createElement('div'); d.className = 'thumb';
+    var im = document.createElement('img'); im.src = URL.createObjectURL(p); im.alt = 'Photo ' + (i + 1);
+    var x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Remove photo');
+    x.onclick = function () { if (confirm('Remove this photo?')) { draft.photos.splice(i, 1); drawThumbs(); saveDraft(); } };
+    d.appendChild(im); d.appendChild(x); box.appendChild(d);
+  });
+  $('btnPhoto').textContent = draft.photos.length ? 'Take another photo' : 'Take photo';
+}
+function addFiles(files) {
+  var list = Array.prototype.slice.call(files || []);
+  if (!list.length) return;
+  toast('Adding photo…', 1200);
+  Promise.all(list.map(shrink)).then(function (bs) {
+    bs.forEach(function (b) { draft.photos.push(b); });
+    drawThumbs(); saveDraft();
+  });
+}
+function drawClips() {
+  var box = $('clips'); box.innerHTML = '';
+  draft.clips.forEach(function (c, i) {
+    var d = document.createElement('div'); d.className = 'clip';
+    var a = document.createElement('audio'); a.controls = true; a.src = URL.createObjectURL(c.blob);
+    var x = document.createElement('button'); x.type = 'button'; x.textContent = 'Delete';
+    x.onclick = function () { if (confirm('Delete this recording?')) { draft.clips.splice(i, 1); drawClips(); saveDraft(); } };
+    d.appendChild(a); d.appendChild(x); box.appendChild(d);
+  });
+  $('recLabel').textContent = draft.clips.length ? 'Record more of the story' : 'Record the story';
+}
+
+// ---------- voice ----------
+function pickMime() {
+  var opts = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+  for (var i = 0; i < opts.length; i++) if (window.MediaRecorder && MediaRecorder.isTypeSupported(opts[i])) return opts[i];
+  return '';
+}
+function startRec() {
+  if (!navigator.mediaDevices || !window.MediaRecorder) { toast('This phone cannot record here. Type the story in Notes instead.', 4000); return; }
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+    var mime = pickMime();
+    recorder = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined);
+    recChunks = [];
+    recorder.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
+    recorder.onstop = function () {
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      if (recorder && recorder._discard) { recorder = null; return; }
+      var type = recorder.mimeType || mime || 'audio/webm';
+      var blob = new Blob(recChunks, { type: type });
+      if (blob.size && draft) { draft.clips.push({ blob: blob, secs: Math.round((Date.now() - recStart) / 1000) }); drawClips(); saveDraft(); }
+      recorder = null;
+    };
+    recorder.start(1000); recStart = Date.now();
+    $('btnRec').classList.add('live');
+    $('recLabel').textContent = 'Recording 0:00 · tap to stop';
+    recTimer = setInterval(function () { $('recLabel').textContent = 'Recording ' + fmtTime((Date.now() - recStart) / 1000) + ' · tap to stop'; }, 500);
+  }).catch(function () {
+    toast('Allow the microphone to record. Or type the story in Notes.', 4500);
+  });
+}
+function stopRec(discard) {
+  clearInterval(recTimer);
+  $('btnRec').classList.remove('live');
+  if (recorder && recorder.state !== 'inactive') { recorder._discard = !!discard; recorder.stop(); }
+  else if (draft) drawClips();
+}
+
+// ---------- save + sync ----------
+function saveRecipe() {
+  if (!draft || !draft.photos.length) return;
+  if (recorder) stopRec(false);
+  setTimeout(function () {
+    draft.title = $('title').value.trim(); draft.who = $('who').value.trim(); draft.notes = $('notes').value.trim();
+    draft.saved = new Date().toISOString();
+    var r = draft;
+    obPut(r).then(function () {
+      rememberName(r.who);
+      toast('Saved. Sending when there is signal.');
+      closeForm(); sync();
+    });
+  }, recorder ? 600 : 0);
+}
+function rememberName(n) {
+  if (!n) return;
+  kvGet('names').then(function (l) {
+    l = l || []; if (l.indexOf(n) < 0) { l.push(n); l.sort(); kvSet('names', l); }
+  });
+}
+function loadNames() {
+  kvGet('names').then(function (l) {
+    var dl = $('whoList'); dl.innerHTML = '';
+    (l || []).forEach(function (n) { var o = document.createElement('option'); o.value = n; dl.appendChild(o); });
+  });
+}
+function post(body) {
+  return fetch(CONFIG.URL, { method: 'POST', body: JSON.stringify(body) })
+    .then(function (r) { return r.json(); });
+}
+function sendOne(r) {
+  var files = [];
+  var jobs = r.photos.map(function (b, i) {
+    return blobToB64(b).then(function (d) { files.push({ kind: 'photo', n: i + 1, mime: b.type || 'image/jpeg', data: d }); });
+  }).concat(r.clips.map(function (c, i) {
+    return blobToB64(c.blob).then(function (d) { files.push({ kind: 'voice', n: i + 1, mime: c.blob.type || 'audio/webm', secs: c.secs, data: d }); });
+  }));
+  return Promise.all(jobs).then(function () {
+    return post({
+      action: 'save', key: CONFIG.KEY, id: r.id, title: r.title, place: r.place, who: r.who, type: r.type,
+      notes: r.notes, started: r.started, saved: r.saved, app: VERSION, files: files
+    });
+  }).then(function (res) {
+    if (!res || !res.ok) throw new Error((res && res.error) || 'No answer');
+    return obDel(r.id).then(function () {
+      return Promise.all([kvGet('sent'), kvGet('recent')]);
+    }).then(function (v) {
+      var recent = v[1] || []; recent.unshift({ t: r.title || ('Recipe ' + res.no), no: res.no });
+      return Promise.all([kvSet('sent', (v[0] || 0) + 1), kvSet('recent', recent.slice(0, 30))]);
+    });
+  });
+}
+function sync(manual) {
+  if (syncing || !CONFIG.URL || !navigator.onLine) { if (manual && !navigator.onLine) toast('No signal yet.'); refreshHome(); return; }
+  syncing = true;
+  obAll().then(function (list) {
+    list.sort(function (a, b) { return a.saved < b.saved ? -1 : 1; });
+    var p = Promise.resolve(), sent = 0, failed = 0;
+    list.forEach(function (r) {
+      p = p.then(function () { return sendOne(r).then(function () { sent++; refreshHome(); }, function (e) { failed++; console.warn('send failed', e); }); });
+    });
+    return p.then(function () {
+      if (sent) toast(sent === 1 ? 'Recipe sent ✓' : sent + ' recipes sent ✓');
+      else if (manual && failed) toast('Could not send yet. It will try again.');
+      else if (manual) toast('Everything is sent.');
+    });
+  }).catch(function (e) { console.warn(e); }).then(function () { syncing = false; refreshHome(); });
+}
+
+// ---------- wiring ----------
+$('verNo').textContent = VERSION;
+$('btnNew').onclick = function () { openForm(); };
+$('btnBack').onclick = function () {
+  if (draft && (draft.photos.length || draft.clips.length) && !confirm('Go back? This recipe is kept as a draft and opens again next time.')) return;
+  stopRec(false);
+  $('form').classList.add('hidden'); $('saveBar').classList.add('hidden'); $('home').classList.remove('hidden');
+  refreshHome();
+};
+$('btnDiscard').onclick = function () { if (confirm('Throw this recipe away? The photos and recordings will be deleted.')) closeForm(); };
+$('btnPhoto').onclick = function () { $('camIn').click(); };
+$('btnGallery').onclick = function () { $('galIn').click(); };
+$('camIn').onchange = function () { addFiles(this.files); this.value = ''; };
+$('galIn').onchange = function () { addFiles(this.files); this.value = ''; };
+$('title').oninput = function () { draft.title = this.value; saveDraft(); };
+$('who').oninput = function () { draft.who = this.value; saveDraft(); };
+$('notes').oninput = function () { draft.notes = this.value; saveDraft(); };
+$('btnRec').onclick = function () { if (recorder) stopRec(false); else startRec(); };
+$('btnSave').onclick = saveRecipe;
+$('btnSend').onclick = function () { sync(true); };
+$('btnUpdate').onclick = function () {
+  toast('Updating…');
+  (navigator.serviceWorker ? navigator.serviceWorker.getRegistration() : Promise.resolve(null))
+    .then(function (r) { return r && r.update(); })
+    .then(function () { setTimeout(function () { location.reload(); }, 800); });
+};
+window.addEventListener('online', function () { refreshHome(); sync(); });
+window.addEventListener('offline', refreshHome);
+setInterval(function () { sync(); }, 120000);
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+kvGet('draft').then(function (d) {
+  refreshHome();
+  if (d && (d.photos.length || d.clips.length || d.title)) { openForm(d); toast('Your unfinished recipe is back.'); }
+  sync();
+});
+</script>
+</body>
+</html>
