@@ -73,6 +73,21 @@
   .hidden { display: none !important; }
   .count { font: 600 40px/1 Georgia, serif; }
   .ver { text-align: center; color: var(--muted); font-size: 13px; margin-top: 24px; }
+  .qbtn { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 18px;
+    font-size: 20px; font-weight: 600; background: var(--ink); color: #fff; text-align: left; }
+  .badge { background: var(--accent); color: #fff; border-radius: 999px; padding: 4px 12px; font-size: 18px; }
+  .rcard { display: flex; gap: 14px; align-items: center; width: 100%; text-align: left; background: var(--card);
+    border: 1px solid var(--line); border-radius: 16px; padding: 12px; margin: 0 0 12px; color: var(--ink); }
+  .rcard img, .rcard .noimg { width: 72px; height: 96px; object-fit: cover; border-radius: 8px; background: #eee; flex: none; }
+  .rcard .t { font: 600 20px/1.25 Georgia, serif; }
+  .rcard .s { color: var(--muted); font-size: 15px; margin-top: 4px; }
+  .qphoto { display: block; max-width: 220px; width: 60%; border-radius: 10px; margin: 0 0 16px; }
+  .qtext { font: 22px/1.4 Georgia, serif; margin: 2px 0 14px; }
+  .say { background: var(--soft); color: var(--ink); padding: 12px 14px; font-size: 16px; font-weight: 600; margin: 0 0 12px; }
+  .row2 { display: flex; gap: 10px; margin-top: 10px; }
+  .row2 button { flex: 1; }
+  .dk { background: #fff; border: 1px solid var(--line); color: var(--ink); padding: 14px; font-weight: 600; }
+  .done { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 </style>
 </head>
 <body>
@@ -84,6 +99,8 @@
   <p class="sub">One recipe at a time: a photo, where it comes from, and the story.</p>
 
   <button class="big" id="btnNew">+ Add a recipe</button>
+  <div style="height:12px"></div>
+  <button class="qbtn hidden" id="btnQ"><span>Questions for you</span><span class="badge" id="qCount">0</span></button>
   <div style="height:16px"></div>
 
   <div class="card">
@@ -103,6 +120,23 @@
   </div>
 
   <div class="ver">App version <span id="verNo"></span> · <button class="link" id="btnUpdate">Update the app</button></div>
+</main>
+
+<!-- QUESTIONS: list of recipes -->
+<main id="qlist" class="hidden">
+  <button class="link" id="btnQBack">← Back</button>
+  <h1>Questions for you</h1>
+  <p class="sub">We typed up your recipes and have a few questions. Tap a recipe to answer.</p>
+  <div id="qRecipes"></div>
+</main>
+
+<!-- QUESTIONS: one recipe -->
+<main id="qrec" class="hidden">
+  <button class="link" id="btnQRBack">← All recipes with questions</button>
+  <h1 id="qrTitle"></h1>
+  <p class="sub" id="qrSub"></p>
+  <img id="qrPhoto" class="qphoto hidden" alt="Your recipe">
+  <div id="qrList"></div>
 </main>
 
 <!-- FORM -->
@@ -171,7 +205,7 @@
 <script src="config.js"></script>
 <script>
 'use strict';
-var VERSION = 2;
+var VERSION = 3;
 var PLACES = ['Before Marie (family recipes)', 'Stellenbosch', 'Pretoria', 'Humansdorp', 'Mtubatuba',
   'Ugie and Maclear', "King William's Town", 'Hermanus', 'Paysandú, Uruguay', 'Rouzelle Farm, Breerivier', 'Not sure'];
 var TYPES = ['Starters', 'Soups', 'Salads', 'Mains', 'Sides', 'Bread', 'Cakes', 'Biscuits', 'Desserts',
@@ -182,10 +216,12 @@ var draft = null, recorder = null, recChunks = [], recStart = 0, recTimer = null
 
 // ---------- IndexedDB ----------
 var dbp = new Promise(function (res, rej) {
-  var r = indexedDB.open('marieRecipes', 1);
+  var r = indexedDB.open('marieRecipes', 2);
   r.onupgradeneeded = function () {
-    r.result.createObjectStore('outbox', { keyPath: 'id' });
-    r.result.createObjectStore('kv');
+    var db = r.result;
+    if (!db.objectStoreNames.contains('outbox')) db.createObjectStore('outbox', { keyPath: 'id' });
+    if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+    if (!db.objectStoreNames.contains('answers')) db.createObjectStore('answers', { keyPath: 'id' });
   };
   r.onsuccess = function () { res(r.result); };
   r.onerror = function () { rej(r.error); };
@@ -204,6 +240,9 @@ var kvSet = function (k, v) { return tx('kv', 'readwrite', function (s) { s.put(
 var obAll = function () { return tx('outbox', 'readonly', function (s) { return s.getAll(); }); };
 var obPut = function (r) { return tx('outbox', 'readwrite', function (s) { s.put(r); }); };
 var obDel = function (id) { return tx('outbox', 'readwrite', function (s) { s.delete(id); }); };
+var anAll = function () { return tx('answers', 'readonly', function (s) { return s.getAll(); }); };
+var anPut = function (a) { return tx('answers', 'readwrite', function (s) { s.put(a); }); };
+var anDel = function (id) { return tx('answers', 'readwrite', function (s) { s.delete(id); }); };
 
 // ---------- helpers ----------
 function toast(msg, ms) {
@@ -234,11 +273,11 @@ function fmtTime(s) { s = Math.round(s); return Math.floor(s / 60) + ':' + ('0' 
 
 // ---------- home ----------
 function refreshHome() {
-  Promise.all([obAll(), kvGet('sent'), kvGet('recent')]).then(function (v) {
-    var waiting = v[0] || [], sent = v[1] || 0, recent = v[2] || [];
+  Promise.all([obAll(), kvGet('sent'), kvGet('recent'), anAll()]).then(function (v) {
+    var waiting = v[0] || [], sent = v[1] || 0, recent = v[2] || [], ans = v[3] || [];
     $('sentCount').textContent = sent;
-    $('waitCount').textContent = waiting.length;
-    $('waitBox').classList.toggle('hidden', waiting.length === 0);
+    $('waitCount').textContent = waiting.length + ans.length;
+    $('waitBox').classList.toggle('hidden', waiting.length + ans.length === 0);
     var rows = waiting.map(function (r) { return { t: r.title || 'Recipe without a name', s: 'Waiting', c: 'wait' }; })
       .concat(recent.map(function (r) { return { t: r.t, s: 'Sent', c: 'ok' }; })).slice(0, 12);
     $('recent').innerHTML = rows.length ? '' : '<p class="hint" style="margin:0">Nothing yet.</p>';
@@ -249,6 +288,7 @@ function refreshHome() {
       d.appendChild(a); d.appendChild(b); $('recent').appendChild(d);
     });
   });
+  drawQButton();
   var on = navigator.onLine;
   $('netPill').textContent = on ? 'Online' : 'No signal';
   $('netPill').className = 'pill ' + (on ? 'ok' : 'wait');
@@ -427,8 +467,240 @@ function sync(manual) {
       else if (manual && failed) toast('Could not send yet. It will try again.');
       else if (manual) toast('Everything is sent.');
     });
-  }).catch(function (e) { console.warn(e); }).then(function () { syncing = false; refreshHome(); });
+  }).then(syncAnswers).then(fetchQuestions)
+    .catch(function (e) { console.warn(e); }).then(function () { syncing = false; refreshHome(); });
 }
+
+// ---------- questions for Marie (version 3) ----------
+var qData = [], qLocal = {}, qOpenRecipe = null, qEdit = null;
+var aRec = null, aStarting = false, aStart = 0, aTimer = null, qScroll = false;
+
+function loadQ() {
+  return Promise.all([kvGet('questions'), kvGet('qLocal')]).then(function (v) {
+    qData = v[0] || []; qLocal = v[1] || {};
+  });
+}
+function qDone(q) { return q.status !== 'open' || !!qLocal[q.qid]; }
+function openCount() {
+  var n = 0;
+  qData.forEach(function (r) { r.questions.forEach(function (q) { if (!qDone(q)) n++; }); });
+  return n;
+}
+function drawQButton() {
+  var n = openCount();
+  $('btnQ').classList.toggle('hidden', n === 0);
+  $('qCount').textContent = n;
+}
+function fetchQuestions() {
+  if (!CONFIG.URL || !navigator.onLine) return Promise.resolve();
+  return post({ action: 'questions', key: CONFIG.KEY }).then(function (res) {
+    if (!res || !res.ok) return;
+    qData = res.recipes || [];
+    // forget local ticks the receiver now knows about
+    qData.forEach(function (r) { r.questions.forEach(function (q) { if (q.status !== 'open') delete qLocal[q.qid]; }); });
+    return Promise.all([kvSet('questions', qData), kvSet('qLocal', qLocal)]);
+  }).then(function () {
+    drawQButton();
+    if (!$('qlist').classList.contains('hidden')) drawQList();
+  }).catch(function (e) { console.warn('questions', e); });
+}
+
+function show(id) {
+  ['home', 'form', 'qlist', 'qrec'].forEach(function (s) { $(s).classList.toggle('hidden', s !== id); });
+  $('saveBar').classList.toggle('hidden', id !== 'form');
+  window.scrollTo(0, 0);
+}
+function openQList() { stopSpeak(); drawQList(); show('qlist'); fetchQuestions(); }
+function drawQList() {
+  var box = $('qRecipes'); box.innerHTML = '';
+  var any = false;
+  qData.forEach(function (r) {
+    var total = r.questions.length, done = r.questions.filter(qDone).length;
+    any = true;
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'rcard';
+    var im;
+    if (r.thumb) { im = document.createElement('img'); im.src = r.thumb; im.alt = ''; }
+    else { im = document.createElement('div'); im.className = 'noimg'; }
+    var tx = document.createElement('div');
+    var t = document.createElement('div'); t.className = 't'; t.textContent = r.title || ('Recipe ' + r.no);
+    var s = document.createElement('div'); s.className = 's';
+    s.textContent = done === total ? 'All answered ✓' : (total - done) + ' of ' + total + ' still to answer';
+    tx.appendChild(t); tx.appendChild(s);
+    b.appendChild(im); b.appendChild(tx);
+    b.onclick = function () { openQRecipe(r.recipeId); };
+    box.appendChild(b);
+  });
+  if (!any) box.innerHTML = '<p class="hint">No questions right now. Thank you!</p>';
+}
+function openQRecipe(rid) {
+  var r = qData.filter(function (x) { return x.recipeId === rid; })[0];
+  if (!r) return;
+  qOpenRecipe = r; qEdit = null;
+  $('qrTitle').textContent = r.title || ('Recipe ' + r.no);
+  $('qrSub').textContent = (r.place ? r.place + ' · ' : '') + r.questions.length + (r.questions.length === 1 ? ' question' : ' questions');
+  if (r.thumb) { $('qrPhoto').src = r.thumb; $('qrPhoto').classList.remove('hidden'); } else $('qrPhoto').classList.add('hidden');
+  drawQRecipe(); show('qrec');
+}
+function drawQRecipe() {
+  // always use the latest copy from the receiver
+  var fresh = qData.filter(function (x) { return x.recipeId === qOpenRecipe.recipeId; })[0];
+  if (fresh) qOpenRecipe = fresh;
+  var r = qOpenRecipe, box = $('qrList'); box.innerHTML = '';
+  // first unanswered question opens for answering unless one is chosen
+  if (!qEdit) {
+    var first = r.questions.filter(function (q) { return !qDone(q); })[0];
+    if (first) qEdit = { qid: first.qid, clip: null, text: '', typing: false };
+  }
+  r.questions.forEach(function (q, i) {
+    var c = document.createElement('div'); c.className = 'card';
+    var st = document.createElement('div'); st.className = 'step'; st.textContent = 'Question ' + (i + 1) + ' of ' + r.questions.length;
+    var p = document.createElement('p'); p.className = 'qtext'; p.textContent = q.text;
+    var say = document.createElement('button'); say.type = 'button'; say.className = 'say'; say.textContent = '🔊 Read it to me';
+    say.onclick = function () { speak(q.text); };
+    c.appendChild(st); c.appendChild(p); c.appendChild(say);
+    if (qEdit && qEdit.qid === q.qid) c.appendChild(editor(q));
+    else if (qDone(q)) {
+      var d = document.createElement('div'); d.className = 'done';
+      var ok = document.createElement('span'); ok.className = 'pill ok'; ok.textContent = q.status === "don't know" ? "Don't know" : qLocal[q.qid] ? 'Saved ✓' : 'Answered ✓';
+      var ch = document.createElement('button'); ch.type = 'button'; ch.className = 'link'; ch.textContent = 'Change my answer';
+      ch.onclick = function () { if (!leaveEdit()) return; qEdit = { qid: q.qid, clip: null, text: '', typing: false }; qScroll = true; drawQRecipe(); };
+      d.appendChild(ok); d.appendChild(ch); c.appendChild(d);
+    } else {
+      var a = document.createElement('button'); a.type = 'button'; a.className = 'second'; a.textContent = 'Answer this question';
+      a.onclick = function () { if (!leaveEdit()) return; qEdit = { qid: q.qid, clip: null, text: '', typing: false }; qScroll = true; drawQRecipe(); };
+      c.appendChild(a);
+    }
+    box.appendChild(c);
+  });
+  if (qScroll && qEdit) {
+    qScroll = false;
+    var el = document.getElementById('ed-' + qEdit.qid);
+    if (el) setTimeout(function () { el.parentNode.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 50);
+  }
+}
+function editor(q) {
+  var w = document.createElement('div'); w.id = 'ed-' + q.qid;
+  var rb = document.createElement('button'); rb.type = 'button'; rb.className = 'rec' + (aRec ? ' live' : '');
+  var dot = document.createElement('span'); dot.className = 'dot';
+  var lab = document.createElement('span'); lab.id = 'aLabel';
+  lab.textContent = aStarting ? 'Starting the microphone…' : aRec ? 'Recording · tap to stop' : (qEdit.clip ? 'Record again' : 'Record my answer');
+  rb.appendChild(dot); rb.appendChild(lab);
+  rb.onclick = function () { if (aStarting) return; if (aRec) aStop(false); else aStartRec(); };
+  w.appendChild(rb);
+  if (qEdit.clip) {
+    var cl = document.createElement('div'); cl.className = 'clip';
+    var au = document.createElement('audio'); au.controls = true; au.src = URL.createObjectURL(qEdit.clip.blob);
+    var del = document.createElement('button'); del.type = 'button'; del.textContent = 'Delete';
+    del.onclick = function () { qEdit.clip = null; drawQRecipe(); };
+    cl.appendChild(au); cl.appendChild(del); w.appendChild(cl);
+  }
+  if (qEdit.typing) {
+    var ta = document.createElement('textarea'); ta.placeholder = 'Type your answer here'; ta.value = qEdit.text;
+    ta.style.marginTop = '12px';
+    ta.oninput = function () { qEdit.text = ta.value; sv.disabled = !(qEdit.clip || qEdit.text.trim()); };
+    w.appendChild(ta);
+  } else {
+    var ty = document.createElement('button'); ty.type = 'button'; ty.className = 'link'; ty.textContent = 'or type the answer instead';
+    ty.onclick = function () { qEdit.typing = true; drawQRecipe(); };
+    w.appendChild(ty);
+  }
+  var row = document.createElement('div'); row.className = 'row2';
+  var dk = document.createElement('button'); dk.type = 'button'; dk.className = 'dk'; dk.textContent = "I don't know";
+  dk.onclick = function () { saveAnswer(q, true); };
+  var sv = document.createElement('button'); sv.type = 'button'; sv.className = 'big'; sv.textContent = 'Save answer';
+  sv.disabled = !(qEdit.clip || qEdit.text.trim()) || !!aRec;
+  sv.onclick = function () { saveAnswer(q, false); };
+  row.appendChild(dk); row.appendChild(sv); w.appendChild(row);
+  return w;
+}
+function leaveEdit() {
+  if (aRec) aStop(true);
+  if (qEdit && (qEdit.clip || qEdit.text.trim())) return confirm('Leave this answer without saving it?');
+  return true;
+}
+function aStartRec() {
+  if (!navigator.mediaDevices || !window.MediaRecorder) { toast('This phone cannot record here. Type the answer instead.', 4000); return; }
+  if (aStarting || aRec) return;
+  aStarting = true; stopSpeak(); drawQRecipe();
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+    aStarting = false;
+    if (aRec || !qEdit) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+    var mime = pickMime(), chunks = [];
+    var rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined);
+    rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = function () {
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      clearInterval(aTimer);
+      var discard = rec._discard;
+      aRec = null;
+      if (!discard && qEdit) {
+        var blob = new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' });
+        if (blob.size) qEdit.clip = { blob: blob, secs: Math.round((Date.now() - aStart) / 1000) };
+      }
+      if (!$('qrec').classList.contains('hidden')) drawQRecipe();
+    };
+    aRec = rec; rec.start(1000); aStart = Date.now();
+    drawQRecipe();
+    aTimer = setInterval(function () {
+      var l = document.getElementById('aLabel');
+      if (l) l.textContent = 'Recording ' + fmtTime((Date.now() - aStart) / 1000) + ' · tap to stop';
+    }, 500);
+  }).catch(function () {
+    aStarting = false; drawQRecipe();
+    toast('Allow the microphone to record. Or type the answer.', 4500);
+  });
+}
+function aStop(discard) {
+  if (aRec && aRec.state !== 'inactive') { aRec._discard = !!discard; aRec.stop(); }
+}
+function saveAnswer(q, dontKnow) {
+  if (aRec) { toast('Stop the recording first.'); return; }
+  var a = { id: 'A' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), qid: q.qid,
+    recipeId: qOpenRecipe.recipeId, text: dontKnow ? '' : (qEdit.text || '').trim(), dontKnow: !!dontKnow,
+    clip: dontKnow ? null : qEdit.clip, saved: new Date().toISOString() };
+  anPut(a).then(function () {
+    qLocal[q.qid] = true; kvSet('qLocal', qLocal);
+    toast(dontKnow ? 'Noted ✓' : 'Answer saved ✓');
+    qEdit = null; qScroll = true; drawQRecipe(); drawQButton();
+    if (!syncing) sync();
+  });
+}
+function syncAnswers() {
+  if (!CONFIG.URL || !navigator.onLine) return Promise.resolve();
+  return anAll().then(function (list) {
+    list.sort(function (a, b) { return a.saved < b.saved ? -1 : 1; });
+    var p = Promise.resolve();
+    list.forEach(function (a) {
+      p = p.then(function () {
+        var prep = a.clip ? blobToB64(a.clip.blob).then(function (d) {
+          return { mime: a.clip.blob.type || 'audio/webm', secs: a.clip.secs, data: d };
+        }) : Promise.resolve(null);
+        return prep.then(function (file) {
+          return post({ action: 'answer', key: CONFIG.KEY, id: a.id, qid: a.qid, text: a.text, dontKnow: a.dontKnow,
+            saved: a.saved, app: VERSION, file: file });
+        }).then(function (res) {
+          if (!res || !res.ok) throw new Error((res && res.error) || 'No answer');
+          return anDel(a.id);
+        }).catch(function (e) { console.warn('answer not sent yet', e); });
+      });
+    });
+    return p;
+  });
+}
+function speak(text) {
+  if (!window.speechSynthesis) { toast('This phone cannot read aloud.'); return; }
+  speechSynthesis.cancel();
+  var u = new SpeechSynthesisUtterance(text);
+  var vs = speechSynthesis.getVoices(), pick = null;
+  ['en-ZA', 'en-GB', 'en-AU', 'en-US'].some(function (l) {
+    pick = vs.filter(function (v) { return v.lang && v.lang.replace('_', '-').indexOf(l) === 0; })[0];
+    return !!pick;
+  });
+  if (pick) u.voice = pick; else u.lang = 'en-GB';
+  u.rate = 0.92;
+  speechSynthesis.speak(u);
+}
+function stopSpeak() { if (window.speechSynthesis) speechSynthesis.cancel(); }
 
 // ---------- wiring ----------
 $('verNo').textContent = VERSION;
@@ -450,6 +722,9 @@ $('notes').oninput = function () { draft.notes = this.value; saveDraft(); };
 $('btnRec').onclick = function () { if (recStarting) return; if (recorder) stopRec(false); else startRec(); };
 $('btnSave').onclick = saveRecipe;
 $('btnSend').onclick = function () { sync(true); };
+$('btnQ').onclick = openQList;
+$('btnQBack').onclick = function () { stopSpeak(); show('home'); refreshHome(); };
+$('btnQRBack').onclick = function () { if (!leaveEdit()) return; qEdit = null; openQList(); };
 $('btnUpdate').onclick = function () {
   toast('Updating…');
   (navigator.serviceWorker ? navigator.serviceWorker.getRegistration() : Promise.resolve(null))
@@ -461,7 +736,7 @@ window.addEventListener('offline', refreshHome);
 setInterval(function () { sync(); }, 120000);
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
-kvGet('draft').then(function (d) {
+loadQ().then(function () { return kvGet('draft'); }).then(function (d) {
   refreshHome();
   if (d && (d.photos.length || d.clips.length || d.title)) { openForm(d); toast('Your unfinished recipe is back.'); }
   sync();
